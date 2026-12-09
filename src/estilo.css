@@ -159,8 +159,11 @@ body.em-ar .mensagem {
 /* No AR o painel fica mais compacto, para sobrar mais tela para a câmera */
 body.em-ar .botao {
   min-height: 44px;
-  padding: 0 16px;
   font-size: 14px;
+}
+
+body.em-ar .aba {
+  min-height: 36px;
 }
 
 .rodape {
@@ -275,4 +278,58 @@ body.em-ar .botao {
   border-color: transparent;
   background: var(--destaque);
   color: #1d1400;
+}
+
+/* ---------- Escolha do módulo (A · Palete | B · Caçamba) ---------- */
+
+.abas {
+  pointer-events: auto;
+  display: inline-flex;
+  gap: 2px;
+  padding: 3px;
+  border: 1px solid var(--borda);
+  border-radius: 14px;
+  background: var(--vidro);
+  backdrop-filter: blur(8px);
+}
+
+.aba {
+  min-height: 40px;
+  padding: 0 14px;
+  border: 0;
+  border-radius: 11px;
+  background: transparent;
+  color: var(--texto-fraco);
+  font: inherit;
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.aba.ativa {
+  background: var(--destaque);
+  color: #1d1400;
+}
+
+/* ---------- Telas estreitas (celular em pé) ---------- */
+
+/* Botões mais justos, para cada fileira caber numa linha só */
+@media (max-width: 480px) {
+  .botoes {
+    gap: 6px;
+  }
+
+  .botao {
+    padding: 0 12px;
+    font-size: 14px;
+  }
+
+  .cartao {
+    padding: 6px 10px;
+    font-size: 13px;
+  }
+
+  .linha-cartao.fraca {
+    font-size: 12px;
+  }
 }

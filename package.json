@@ -1,6 +1,6 @@
 {
   "name": "cubagem-picking-webxr",
-  "version": "0.1.0",
+  "version": "1.0.0",
   "private": true,
   "type": "module",
   "description": "Auxílio à cubagem e ao picking em Realidade Aumentada com Three.js e WebXR",

@@ -10,6 +10,19 @@ export const PALETE = {
 };
 
 /**
+ * Caçamba do caminhão (Módulo B). Medidas INTERNAS da área de carga.
+ * A traseira (aberta) fica no lado +Z, virada para quem posiciona; a cabine fica no -Z.
+ */
+export const CACAMBA = {
+  largura: 1.4, // eixo X
+  profundidade: 2.0, // eixo Z (comprimento da caçamba)
+  alturaPiso: 0.36, // altura do piso da caçamba em relação ao chão
+  alturaLaterais: 0.4, // altura das paredes laterais, acima do piso
+  alturaMaximaCarga: 1.0, // limite de altura da carga acima do piso (a "moldura")
+  caixasPorPedido: 12, // quantas caixas cada pedido tem
+};
+
+/**
  * Inclinação máxima (em graus) para uma superfície ser aceita como chão ou mesa.
  * Paredes e superfícies muito inclinadas são ignoradas pelo hit test.
  */
@@ -58,3 +71,6 @@ export const GRADE = 0.05;
 
 /** Cor usada para destacar o que impede o empilhamento. */
 export const COR_DESTAQUE = 0xffd000;
+
+/** Cor do contorno que indica onde a caixa deve ir (Módulo B). */
+export const COR_INDICACAO = 0x00e5ff;

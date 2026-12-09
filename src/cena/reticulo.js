@@ -6,8 +6,8 @@ const _rotacaoAlvo = new THREE.Quaternion();
 /**
  * Retículo: o "alvo" desenhado sobre a superfície real encontrada pelo hit test.
  *
- * Mostra um anel no ponto encontrado e o contorno da área (palete), para o
- * usuário ver o tamanho que ela terá antes de posicioná-la.
+ * Mostra um anel no ponto encontrado e o contorno da área (palete ou caçamba),
+ * para o usuário ver o tamanho que ela terá antes de posicioná-la.
  */
 export class Reticulo {
   constructor(largura, profundidade) {
@@ -25,7 +25,7 @@ export class Reticulo {
     const ponto = new THREE.Mesh(new THREE.CircleGeometry(0.012, 20).rotateX(-Math.PI / 2), branco);
 
     // Contorno da área que será posicionada
-    const contorno = new THREE.Mesh(
+    this.contorno = new THREE.Mesh(
       criarMoldura(largura, profundidade, 0.018),
       new THREE.MeshBasicMaterial({ color: 0xffb020, transparent: true, opacity: 0.8 }),
     );
@@ -33,9 +33,15 @@ export class Reticulo {
     // Pequena elevação para não "brigar" com a superfície (z-fighting)
     this.anel.position.y = 0.002;
     ponto.position.y = 0.002;
-    contorno.position.y = 0.002;
+    this.contorno.position.y = 0.002;
 
-    this.objeto.add(this.anel, ponto, contorno);
+    this.objeto.add(this.anel, ponto, this.contorno);
+  }
+
+  /** Troca o tamanho do contorno (ao mudar de palete para caçamba e vice-versa). */
+  definirTamanho(largura, profundidade) {
+    this.contorno.geometry.dispose();
+    this.contorno.geometry = criarMoldura(largura, profundidade, 0.018);
   }
 
   /**

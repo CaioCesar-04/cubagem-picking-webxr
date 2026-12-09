@@ -2,12 +2,15 @@
 //
 // Fluxo no celular (Realidade Aumentada):
 //   1. "Iniciar AR" abre a sessão 'immersive-ar';
-//   2. o hit test procura o chão/mesa e o retículo mostra onde o palete vai ficar;
-//   3. um toque na tela posiciona o palete, preso por uma âncora;
-//   4. Módulo A (cubagem): a mira no centro da tela aponta onde a próxima caixa vai
-//      ficar. A caixa "fantasma" mostra o lugar; um toque empilha a caixa, se as
-//      regras de cor e de apoio permitirem. Quando não pode, as caixas que impedem
-//      o empilhamento piscam em amarelo e a mensagem explica o motivo.
+//   2. o hit test procura o chão/mesa e o retículo mostra onde a área de carga
+//      (palete ou caçamba, conforme o módulo escolhido) vai ficar;
+//   3. um toque na tela posiciona a área, presa por uma âncora;
+//   4. a mira no centro da tela aponta onde a caixa vai ficar. A caixa "fantasma"
+//      mostra o lugar; um toque coloca a caixa, se as regras permitirem. Quando não
+//      pode, o que impede o empilhamento pisca em amarelo e a mensagem explica o motivo.
+//
+// Módulo A (cubagem no palete): src/modulos/modulo-cubagem.js
+// Módulo B (picking guiado na caçamba): src/modulos/modulo-picking.js
 //
 // Sem suporte a AR (computador), a mesma aplicação roda em modo de simulação:
 // o mouse faz o papel da câmera, da mira e do hit test.
@@ -16,12 +19,11 @@ import './estilo.css';
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 
-import { PALETE, INCLINACAO_MAXIMA, APOIO_MINIMO } from './config.js';
+import { INCLINACAO_MAXIMA } from './config.js';
 import { criarCena } from './cena/cena.js';
 import { Reticulo } from './cena/reticulo.js';
-import { criarPalete } from './cena/modelos.js';
-import { sortearCaixa, girar, regraDaCor, numeroBR } from './logica/caixas.js';
-import { AreaDeCarga } from './modulos/area-de-carga.js';
+import { ModuloCubagem } from './modulos/modulo-cubagem.js';
+import { ModuloPicking } from './modulos/modulo-picking.js';
 import { verificarSuporteAR, iniciarSessaoAR, ehIOS } from './xr/sessao-ar.js';
 import { HitTest } from './xr/hit-test.js';
 import { criarAncora, seguirAncora, apagarAncora } from './xr/ancora.js';
@@ -34,19 +36,21 @@ const cena = criarCena();
 const { renderer, scene, camera } = cena;
 const hud = criarHud();
 
-const reticulo = new Reticulo(PALETE.largura, PALETE.profundidade);
-scene.add(reticulo.objeto);
-
 const hitTest = new HitTest();
 
 // ------------------------------------------------------------------
 // Estado da aplicação
 // ------------------------------------------------------------------
+// Cada módulo tem a sua área de carga e a sua carga; trocar de módulo não apaga nada.
+const modulos = { palete: new ModuloCubagem(), cacamba: new ModuloPicking() };
+let modulo = modulos.palete; // módulo ativo
+
+const reticulo = new Reticulo(modulo.medidas.largura, modulo.medidas.profundidade);
+scene.add(reticulo.objeto);
+
 let suporteAR = false;
 let sessao = null; // XRSession ativa (null = modo simulação)
-let area = null; // palete com a carga (AreaDeCarga), criado no primeiro posicionamento
-let posicionando = true; // true enquanto o palete não está no lugar (o retículo escolhe onde)
-let proximaCaixa = sortearCaixa(); // caixa que será colocada no próximo toque
+let posicionando = true; // true enquanto a área não está no lugar (o retículo escolhe onde)
 let toquePendente = false; // houve um toque/clique que o próximo quadro deve tratar
 let posicionamentos = 0; // conta os posicionamentos, para descartar âncoras atrasadas
 
@@ -92,7 +96,7 @@ function aoSelecionarXR() {
 function aoSoltarDedo(evento) {
   if (!sessao) return;
   // Toques nos botões do painel não posicionam nada
-  if (evento.target instanceof Element && evento.target.closest('button')) return;
+  if (evento.target instanceof Element && evento.target.closest('button, .abas')) return;
   diagnostico.toquesTela++;
   registrarToque();
 }
@@ -176,7 +180,7 @@ function raioDeMira(frame, espacoReferencia) {
 }
 
 // ------------------------------------------------------------------
-// Palete: posicionar e mover
+// Área de carga (palete ou caçamba): posicionar, mover e trocar de módulo
 // ------------------------------------------------------------------
 
 /** Ângulo (em Y) para o objeto em `ponto` ficar de frente para quem está em `observador`. */
@@ -184,25 +188,13 @@ function anguloParaObservador(ponto, observador) {
   return Math.atan2(observador.x - ponto.x, observador.z - ponto.z);
 }
 
-/** Palete com a lógica de carga (Módulo A). */
-function criarAreaPalete() {
-  const { grupo, alturaCarga } = criarPalete();
-  return new AreaDeCarga({
-    grupo,
-    alturaCarga,
-    largura: PALETE.largura,
-    profundidade: PALETE.profundidade,
-    alturaMaxima: PALETE.alturaMaximaCarga,
-  });
-}
-
 /**
- * Coloca o palete (com a carga que já tiver) onde está o retículo.
- * No AR (`frame` informado) também cria uma âncora para ele ficar estável.
+ * Coloca a área do módulo ativo (com a carga que já tiver) onde está o retículo.
+ * No AR (`frame` informado) também cria uma âncora para ela ficar estável.
  */
-function posicionarPalete(frame, espacoReferencia) {
-  const primeiraVez = !area;
-  if (primeiraVez) area = criarAreaPalete();
+function posicionarArea(frame, espacoReferencia) {
+  const primeiraVez = !modulo.area;
+  const area = modulo.area ?? modulo.criarArea();
 
   const { grupo } = area;
   grupo.position.copy(reticulo.objeto.position);
@@ -212,29 +204,28 @@ function posicionarPalete(frame, espacoReferencia) {
   posicionando = false;
   reticulo.esconder();
   atualizarPainel();
-  hud.avisar(
-    primeiraVez
-      ? 'Palete posicionado! Agora mire nele e toque para empilhar as caixas.'
-      : 'Palete no novo lugar.',
-    'ok',
-  );
+  hud.avisar(primeiraVez ? modulo.textos.posicionado : modulo.textos.novoLugar, 'ok');
 
   if (frame) {
     const numero = ++posicionamentos;
-    const esta = area;
     criarAncora(frame, espacoReferencia, grupo).then((ancora) => {
       if (!ancora) return;
-      // Se o palete foi movido enquanto a âncora era criada, ela não serve mais
-      if (numero === posicionamentos && !posicionando && sessao) esta.ancora = ancora;
-      else apagarAncora(ancora);
+      // Se a área foi movida (ou trocada) enquanto a âncora era criada, ela não serve mais
+      if (numero === posicionamentos && !posicionando && sessao && modulo.area === area) {
+        area.ancora = ancora;
+      } else {
+        apagarAncora(ancora);
+      }
     });
   }
 }
 
-/** Tira o palete do lugar (a carga vai junto) para posicioná-lo de novo. */
-function pegarPalete() {
+/** Tira a área do lugar (a carga vai junto) para posicioná-la de novo. */
+function pegarArea() {
   posicionando = true;
+  posicionamentos++; // âncora que ainda estiver sendo criada não vale mais
   tempoSemAcerto = Infinity; // o retículo só volta quando o hit test achar o chão de novo
+  const { area } = modulo;
   if (area) {
     apagarAncora(area.ancora);
     area.ancora = null;
@@ -244,65 +235,62 @@ function pegarPalete() {
   atualizarPainel();
 }
 
+/** Troca entre o Módulo A (palete) e o Módulo B (caçamba). */
+function trocarModulo(id) {
+  if (modulo === modulos[id]) return;
+  pegarArea(); // a área atual sai de cena (a carga dela fica guardada)
+  modulo = modulos[id];
+  reticulo.esconder();
+  reticulo.definirTamanho(modulo.medidas.largura, modulo.medidas.profundidade);
+  hud.mostrarModulo(modulo.id, modulo.textos.mover);
+  atualizarPainel();
+  hud.avisar(
+    id === 'palete'
+      ? 'Módulo A — cubagem: posicione o palete e empilhe as caixas.'
+      : 'Módulo B — picking guiado: posicione a caçamba e carregue as caixas do pedido.',
+    'info',
+  );
+}
+
 // ------------------------------------------------------------------
-// Caixas: girar, trocar, desfazer
+// Caixas: girar, trocar/pular, desfazer
 // ------------------------------------------------------------------
-const montando = () => Boolean(area) && !posicionando;
+const montando = () => Boolean(modulo.area) && !posicionando;
 
 function girarCaixa() {
   if (!montando()) return;
-  proximaCaixa = girar(proximaCaixa);
+  modulo.girar();
   atualizarPainel();
 }
 
 function trocarCaixa() {
   if (!montando()) return;
-  proximaCaixa = sortearCaixa();
+  modulo.trocar();
   atualizarPainel();
 }
 
 function desfazer() {
   if (!montando()) return;
-  const item = area.desfazer();
-  if (!item) return;
-  proximaCaixa = item.caixa; // a caixa retirada volta a ser a próxima
+  if (!modulo.desfazer()) return;
   hud.avisar('Última caixa retirada. Ela volta a ser a próxima.', 'info', 1500);
   atualizarPainel();
 }
 
-/** Explica por que a caixa não pode ficar no lugar mirado. */
-function textoMotivo(avaliacao, caixa) {
-  switch (avaliacao.motivo) {
-    case 'cor': {
-      const corDeBaixo = avaliacao.conflitos[0].caixa.cor;
-      return `Não pode empilhar: caixa ${caixa.cor} sobre ${corDeBaixo}. ${regraDaCor(caixa.cor)}`;
-    }
-    case 'apoio':
-      return (
-        `Não pode: só ${Math.round(avaliacao.fracaoApoio * 100)}% da base ficaria apoiada ` +
-        `(mínimo ${Math.round(APOIO_MINIMO * 100)}%).`
-      );
-    case 'altura':
-      return `Não pode: a pilha passaria de ${numeroBR(PALETE.alturaMaximaCarga, 1)} m de altura.`;
-    default:
-      return '';
-  }
-}
-
 /** Mostra/esconde botões, mira e cartão conforme o estado. */
 function atualizarPainel() {
-  const ativo = montando();
-  hud.mostrarReposicionar(ativo);
-  hud.mostrarFerramentas(ativo, ativo && area.carga.itens.length > 0);
-  hud.mostrarMira(ativo && Boolean(sessao));
-  if (ativo) hud.mostrarCarga(proximaCaixa, area.carga.estatisticas());
-  else hud.mostrarCarga();
+  const painel = montando() ? modulo.painel() : null;
+  hud.mostrarFerramentas(painel);
+  hud.mostrarCarga(painel);
+  hud.mostrarMira(Boolean(painel?.caixa) && Boolean(sessao));
 }
 
 hud.btnGirar.addEventListener('click', girarCaixa);
 hud.btnTrocar.addEventListener('click', trocarCaixa);
 hud.btnDesfazer.addEventListener('click', desfazer);
-hud.btnReposicionar.addEventListener('click', pegarPalete);
+hud.btnReposicionar.addEventListener('click', pegarArea);
+for (const [id, botao] of Object.entries(hud.btnModulos)) {
+  botao.addEventListener('click', () => trocarModulo(id));
+}
 
 // Atalhos de teclado (simulação no computador)
 window.addEventListener('keydown', (evento) => {
@@ -336,8 +324,8 @@ function aoIniciarSessao() {
   cena.modoSimulacao(false);
   controles.enabled = false;
   reticulo.esconder();
-  // A carga montada continua; só falta escolher o lugar do palete no mundo real
-  pegarPalete();
+  // A carga montada continua; só falta escolher o lugar da área no mundo real
+  pegarArea();
   Object.assign(diagnostico, { quadros: 0, comResultado: 0, toquesSelect: 0, toquesTela: 0 });
   hud.modoAR(true);
   atualizarPainel();
@@ -365,6 +353,7 @@ function aoEncerrarSessao() {
   reticulo.esconder();
 
   // A carga montada no AR aparece no centro do chão virtual
+  const { area } = modulo;
   if (area) {
     apagarAncora(area.ancora);
     area.ancora = null;
@@ -391,7 +380,9 @@ function mensagemSimulacao() {
       'aviso',
     );
   } else {
-    hud.mensagem('Modo simulação: clique no chão para posicionar o palete. Arraste para girar a vista.');
+    hud.mensagem(
+      `Modo simulação: clique no chão para posicionar ${modulo.textos.nome}. Arraste para girar a vista.`,
+    );
   }
 }
 
@@ -408,20 +399,20 @@ renderer.setAnimationLoop((tempo, frame) => {
   const espacoReferencia = frame ? renderer.xr.getReferenceSpace() : null;
   if (!frame) controles.update();
 
-  if (posicionando) procurarLugarDoPalete(frame, espacoReferencia, dt);
+  if (posicionando) procurarLugarDaArea(frame, espacoReferencia, dt);
   else mirarCaixa(frame, espacoReferencia);
 
   if (toquePendente) tratarToque(frame, espacoReferencia);
   toquePendente = false;
 
-  area?.animar(tempo / 1000, dt);
+  modulo.area?.animar(tempo / 1000, dt);
   reticulo.animar(tempo / 1000);
   atualizarDiagnostico(tempo);
   renderer.render(scene, camera);
 });
 
-/** Etapa 1: o retículo procura o chão (hit test no AR, mouse na simulação). */
-function procurarLugarDoPalete(frame, espacoReferencia, dt) {
+/** O retículo procura o chão (hit test no AR, mouse na simulação). */
+function procurarLugarDaArea(frame, espacoReferencia, dt) {
   if (!frame) {
     const ponto = pontoNoChaoSimulado();
     if (ponto) reticulo.atualizar(ponto, anguloParaObservador(ponto, camera.position), 0, false);
@@ -436,13 +427,13 @@ function procurarLugarDoPalete(frame, espacoReferencia, dt) {
 
   if (acerto?.horizontal) {
     tempoSemAcerto = 0;
-    // O palete fica de frente para o celular
+    // A área fica de frente para o celular (a traseira da caçamba fica virada para você)
     const viewer = frame.getViewerPose(espacoReferencia);
     const angulo = viewer
       ? anguloParaObservador(acerto.ponto, viewer.transform.position)
       : reticulo.objeto.rotation.y;
     reticulo.atualizar(acerto.ponto, angulo, dt);
-    hud.mensagem('Toque na tela para posicionar o palete aqui.');
+    hud.mensagem(`Toque na tela para posicionar ${modulo.textos.nome} aqui.`);
   } else {
     // Quadro sem resultado: o retículo só some depois de VALIDADE_ACERTO segundos
     tempoSemAcerto += dt;
@@ -457,55 +448,35 @@ function procurarLugarDoPalete(frame, espacoReferencia, dt) {
   }
 }
 
-/** Módulo A: a mira (centro da tela ou mouse) escolhe onde a próxima caixa vai. */
+/** A mira (centro da tela ou mouse) escolhe onde a caixa vai; o módulo diz o que mostrar. */
 function mirarCaixa(frame, espacoReferencia) {
+  const { area } = modulo;
   if (frame && area.ancora) seguirAncora(frame, espacoReferencia, area.ancora, area.grupo);
 
-  const raio = raioDeMira(frame, espacoReferencia);
-  const avaliacao = raio ? area.mirar(raio, proximaCaixa) : null;
-  if (!raio) area.esconderMira();
-
-  if (avaliacao && !avaliacao.valida) {
-    hud.mensagem(textoMotivo(avaliacao, proximaCaixa), 'aviso');
-  } else if (frame) {
-    hud.mensagem(
-      avaliacao
-        ? 'Toque na tela para colocar a caixa aqui.'
-        : 'Aponte a mira (centro da tela) para o palete.',
-    );
-  } else if (TELA_DE_TOQUE) {
-    hud.mensagem('Toque no palete para colocar a caixa. Arraste para girar a vista.');
-  } else {
-    hud.mensagem(
-      avaliacao
-        ? 'Clique para colocar a caixa aqui.'
-        : 'Passe o mouse sobre o palete. Teclas: R gira, T troca, Z desfaz.',
-    );
-  }
+  const avaliacao = modulo.mirar(raioDeMira(frame, espacoReferencia));
+  const [texto, tipo] = modulo.mensagem(avaliacao, { ar: Boolean(frame), toque: TELA_DE_TOQUE });
+  hud.mensagem(texto, tipo);
 }
 
 function tratarToque(frame, espacoReferencia) {
   if (posicionando) {
-    if (reticulo.objeto.visible) posicionarPalete(frame, espacoReferencia);
+    if (reticulo.objeto.visible) posicionarArea(frame, espacoReferencia);
     else if (frame) {
       hud.avisar('Ainda não encontrei o chão. Aponte para o chão e mova o celular devagar.', 'aviso');
     }
     return;
   }
+  if (!modulo.caixa) return; // pedido completo: não há caixa para colocar
 
-  const resultado = area.colocar(proximaCaixa);
+  const caixa = modulo.caixa;
+  const resultado = modulo.colocar();
   if (!resultado) {
-    hud.avisar(
-      frame ? 'Aponte a mira para o palete antes de tocar.' : 'Clique em cima do palete.',
-      'aviso',
-      1500,
-    );
+    hud.avisar(frame ? modulo.textos.foraAR : modulo.textos.foraSimulacao, 'aviso', 1500);
   } else if (resultado.item) {
-    proximaCaixa = sortearCaixa();
-    hud.avisar('Caixa empilhada!', 'ok', 900);
+    hud.avisar(`Caixa ${caixa.cor} colocada!`, 'ok', 900);
     atualizarPainel();
   } else {
-    hud.avisar(textoMotivo(resultado.avaliacao, proximaCaixa), 'erro', 1500);
+    hud.avisar(modulo.textoMotivo(resultado.avaliacao), 'erro', 1500);
   }
 }
 
@@ -514,12 +485,13 @@ function atualizarDiagnostico(tempo) {
   if (!DEPURAR || tempo - diagnostico.ultimaAtualizacao < 500) return;
   diagnostico.ultimaAtualizacao = tempo;
   const { quadros, comResultado, toquesSelect, toquesTela } = diagnostico;
+  const { area } = modulo;
   const taxa = quadros ? Math.round((100 * comResultado) / quadros) : 0;
   const ancoras = typeof XRFrame !== 'undefined' && 'createAnchor' in XRFrame.prototype;
   hud.depuracao(
     `AR: ${sessao ? 'sim' : 'não'} | quadros: ${quadros} | com hit test: ${taxa}%\n` +
       `toques: select ${toquesSelect}, tela ${toquesTela} | caixas: ${area?.carga.itens.length ?? 0}\n` +
-      `palete: ${posicionando ? 'posicionando' : 'no lugar'} | mira: ${area?.avaliacao ? 'no palete' : 'fora'} | ` +
+      `${modulo.id}: ${posicionando ? 'posicionando' : 'no lugar'} | mira: ${area?.avaliacao ? 'na área' : 'fora'} | ` +
       `âncora: ${area?.ancora ? 'sim' : ancoras ? 'suportada' : 'não suportada'}`,
   );
 }
@@ -531,6 +503,7 @@ async function iniciar() {
   controles.target.set(0, 0.3, 0);
   controles.update();
   hud.modoAR(false);
+  hud.mostrarModulo(modulo.id, modulo.textos.mover);
   atualizarPainel();
 
   suporteAR = await verificarSuporteAR();

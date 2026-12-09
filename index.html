@@ -34,7 +34,7 @@
       <footer class="rodape painel">
         <section id="cartao-carga" class="cartao" hidden>
           <div class="linha-cartao">
-            <span class="rotulo-cartao">Próxima caixa</span>
+            <span id="rotulo-caixa" class="rotulo-cartao">Próxima caixa</span>
             <span id="amostra-caixa" class="amostra"></span>
             <strong id="texto-caixa"></strong>
           </div>
@@ -45,11 +45,16 @@
           <button id="btn-girar" class="botao">Girar</button>
           <button id="btn-trocar" class="botao">Trocar</button>
           <button id="btn-desfazer" class="botao">Desfazer</button>
+          <button id="btn-reposicionar" class="botao">Mover</button>
         </div>
 
         <div class="botoes">
+          <!-- Escolha do módulo: A (palete) ou B (caçamba) -->
+          <div class="abas" role="group" aria-label="Módulo">
+            <button id="btn-modulo-palete" class="aba ativa" aria-pressed="true">A · Palete</button>
+            <button id="btn-modulo-cacamba" class="aba" aria-pressed="false">B · Caçamba</button>
+          </div>
           <button id="btn-ar" class="botao primario" hidden>Iniciar AR</button>
-          <button id="btn-reposicionar" class="botao" hidden>Mover palete</button>
           <button id="btn-sair" class="botao" hidden>Sair do AR</button>
         </div>
       </footer>

@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { CORES, COR_DESTAQUE } from '../config.js';
+import { CORES, COR_DESTAQUE, COR_INDICACAO } from '../config.js';
 import { textoLitros } from '../logica/caixas.js';
 
 /**
@@ -109,5 +109,56 @@ export class Fantasma {
   /** `t` em segundos: quando não pode colocar, as arestas piscam. */
   animar(t) {
     this.materialAresta.opacity = this.valida ? 0.9 : 0.35 + 0.65 * Math.abs(Math.sin(t * 6));
+  }
+}
+
+/**
+ * Indicação do picking guiado (Módulo B): contorno ciano no lugar onde a caixa
+ * DEVE ir, com uma seta flutuando em cima.
+ */
+export class Indicador {
+  constructor() {
+    const geometria = new THREE.BoxGeometry(1, 1, 1).translate(0, 0.5, 0);
+    this.materialAresta = new THREE.LineBasicMaterial({ color: COR_INDICACAO, transparent: true });
+    this.contorno = new THREE.Mesh(
+      geometria,
+      new THREE.MeshBasicMaterial({
+        color: COR_INDICACAO,
+        transparent: true,
+        opacity: 0.12,
+        depthWrite: false,
+      }),
+    );
+    this.contorno.add(new THREE.LineSegments(new THREE.EdgesGeometry(geometria), this.materialAresta));
+
+    // Cone de ponta para baixo
+    this.seta = new THREE.Mesh(
+      new THREE.ConeGeometry(0.05, 0.12, 16).rotateX(Math.PI),
+      new THREE.MeshBasicMaterial({ color: COR_INDICACAO }),
+    );
+
+    this.objeto = new THREE.Group();
+    this.objeto.add(this.contorno, this.seta);
+    this.objeto.renderOrder = 2;
+    this.objeto.visible = false;
+    this.alturaSeta = 0;
+  }
+
+  /** Mostra o lugar indicado para a `caixa`, com a base em (x, y, z). */
+  mostrar(caixa, { x, y, z }) {
+    this.objeto.position.set(x, y, z);
+    this.contorno.scale.set(caixa.largura, caixa.altura, caixa.profundidade);
+    this.alturaSeta = caixa.altura + 0.12;
+    this.objeto.visible = true;
+  }
+
+  esconder() {
+    this.objeto.visible = false;
+  }
+
+  /** `t` em segundos: a seta sobe e desce e o contorno pulsa. */
+  animar(t) {
+    this.seta.position.y = this.alturaSeta + 0.04 * Math.sin(t * 4);
+    this.materialAresta.opacity = 0.55 + 0.45 * Math.abs(Math.sin(t * 3));
   }
 }

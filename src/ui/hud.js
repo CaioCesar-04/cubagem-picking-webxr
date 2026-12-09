@@ -19,6 +19,7 @@ export function criarHud() {
   const mira = $('mira');
   const ferramentas = $('ferramentas');
   const cartao = $('cartao-carga');
+  const rotuloCaixa = $('rotulo-caixa');
   const amostraCaixa = $('amostra-caixa');
   const textoCaixa = $('texto-caixa');
   const textoCarga = $('texto-carga');
@@ -43,6 +44,7 @@ export function criarHud() {
     btnGirar: $('btn-girar'),
     btnTrocar: $('btn-trocar'),
     btnDesfazer: $('btn-desfazer'),
+    btnModulos: { palete: $('btn-modulo-palete'), cacamba: $('btn-modulo-cacamba') },
 
     /**
      * Mensagem de orientação (pode ser chamada a cada quadro).
@@ -79,35 +81,54 @@ export function criarHud() {
       hud.btnSair.hidden = !ativo;
     },
 
-    mostrarReposicionar(visivel) {
-      hud.btnReposicionar.hidden = !visivel;
+    /** Marca a aba do módulo ativo ('palete' ou 'cacamba'). */
+    mostrarModulo(id, textoMover) {
+      for (const [chave, botao] of Object.entries(hud.btnModulos)) {
+        botao.classList.toggle('ativa', chave === id);
+        botao.setAttribute('aria-pressed', String(chave === id));
+      }
+      hud.btnReposicionar.textContent = textoMover;
     },
 
     mostrarMira(visivel) {
       mira.hidden = !visivel;
     },
 
-    /** Botões Girar / Trocar / Desfazer. */
-    mostrarFerramentas(visivel, podeDesfazer = false) {
-      ferramentas.hidden = !visivel;
-      hud.btnDesfazer.disabled = !podeDesfazer;
+    /**
+     * Botões Girar / Trocar (ou Pular) / Desfazer / Mover, conforme o `painel` do
+     * módulo (ver ModuloCubagem.painel). Com `painel` null, os botões somem.
+     */
+    mostrarFerramentas(painel) {
+      ferramentas.hidden = !painel;
+      if (!painel) return;
+      hud.btnGirar.disabled = !painel.caixa;
+      hud.btnTrocar.textContent = painel.trocar.texto;
+      hud.btnTrocar.disabled = !painel.trocar.ativo;
+      hud.btnDesfazer.disabled = !painel.podeDesfazer;
     },
 
     /**
-     * Cartão com a próxima caixa e os números da carga.
-     * Sem argumentos, o cartão some.
+     * Cartão com a caixa atual e os números da carga, conforme o `painel` do
+     * módulo. Com `painel` null, o cartão some.
      */
-    mostrarCarga(caixa = null, estatisticas = null) {
-      cartao.hidden = !caixa;
-      if (!caixa) return;
+    mostrarCarga(painel) {
+      cartao.hidden = !painel;
+      if (!painel) return;
 
-      amostraCaixa.style.background = corCSS(CORES[caixa.cor].hex);
-      textoCaixa.textContent = `${caixa.cor} · ${textoMedidas(caixa)} · ${textoLitros(caixa.volume)}`;
+      const { caixa } = painel;
+      rotuloCaixa.textContent = painel.rotulo;
+      amostraCaixa.hidden = !caixa;
+      if (caixa) {
+        amostraCaixa.style.background = corCSS(CORES[caixa.cor].hex);
+        textoCaixa.textContent = `${caixa.cor} · ${textoMedidas(caixa)} · ${textoLitros(caixa.volume)}`;
+      } else {
+        textoCaixa.textContent = painel.textoSemCaixa;
+      }
 
-      const { quantidade, ocupacao, altura, porCor } = estatisticas;
+      const { quantidade, ocupacao, altura, porCor } = painel.estatisticas;
       textoCarga.replaceChildren();
       if (quantidade === 0) {
-        textoCarga.textContent = 'Nenhuma caixa empilhada ainda';
+        textoCarga.textContent = 'Nenhuma caixa colocada ainda';
         return;
       }
       textoCarga.append(`${quantidade} ${quantidade === 1 ? 'caixa' : 'caixas'}:`);
