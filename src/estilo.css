@@ -123,6 +123,35 @@ canvas {
   color: #ffd6d6;
 }
 
+.depuracao {
+  width: fit-content;
+  margin: 8px auto 0;
+  padding: 4px 8px;
+  border-radius: 6px;
+  background: rgba(0, 0, 0, 0.6);
+  color: #9fe8b8;
+  font: 11px/1.4 ui-monospace, Menlo, Consolas, monospace;
+  white-space: pre-wrap;
+}
+
+/*
+ * Durante o AR, mensagem e botões ficam juntos na parte de baixo da tela:
+ * perto do polegar e longe do topo, onde o app HelloXR (iPhone) desenha
+ * o próprio botão "Exit AR".
+ */
+body.em-ar #hud {
+  justify-content: flex-end;
+  gap: 10px;
+}
+
+body.em-ar .barra {
+  display: none;
+}
+
+body.em-ar .mensagem {
+  margin-top: 0;
+}
+
 .rodape {
   display: flex;
   flex-wrap: wrap;

@@ -10,9 +10,19 @@ export function criarHud() {
   const raiz = $('hud');
   const caixaMensagem = $('mensagem');
   const seloModo = $('selo-modo');
+  const caixaDepuracao = $('depuracao');
 
   let suporteAR = false;
   let ultimaMensagem = '';
+  let avisoAte = 0; // até quando (ms) um aviso temporário tem prioridade
+
+  function mostrar(texto, tipo) {
+    const chave = tipo + texto;
+    if (chave === ultimaMensagem) return; // evita mexer no DOM a cada quadro
+    ultimaMensagem = chave;
+    caixaMensagem.textContent = texto;
+    caixaMensagem.className = `mensagem ${tipo}`;
+  }
 
   const hud = {
     raiz,
@@ -20,13 +30,26 @@ export function criarHud() {
     btnReposicionar: $('btn-reposicionar'),
     btnSair: $('btn-sair'),
 
-    /** Mostra uma mensagem. tipo: 'info' | 'ok' | 'aviso' | 'erro'. */
+    /**
+     * Mensagem de orientação (pode ser chamada a cada quadro).
+     * tipo: 'info' | 'ok' | 'aviso' | 'erro'.
+     * Enquanto um aviso temporário estiver na tela, ela é ignorada.
+     */
     mensagem(texto, tipo = 'info') {
-      const chave = tipo + texto;
-      if (chave === ultimaMensagem) return; // evita mexer no DOM a cada quadro
-      ultimaMensagem = chave;
-      caixaMensagem.textContent = texto;
-      caixaMensagem.className = `mensagem ${tipo}`;
+      if (performance.now() < avisoAte) return;
+      mostrar(texto, tipo);
+    },
+
+    /** Mostra na hora e mantém por `duracao` ms, mesmo que o quadro peça outra mensagem. */
+    avisar(texto, tipo = 'info', duracao = 2500) {
+      avisoAte = performance.now() + duracao;
+      mostrar(texto, tipo);
+    },
+
+    /** Linha de diagnóstico (só aparece com ?debug no endereço). */
+    depuracao(texto) {
+      caixaDepuracao.hidden = false;
+      caixaDepuracao.textContent = texto;
     },
 
     definirSuporteAR(suportado) {

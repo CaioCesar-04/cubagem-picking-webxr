@@ -41,6 +41,17 @@ let sessao = null; // XRSession ativa (null = modo simulação)
 let area = null; // palete posicionado: { grupo, ancora }
 let toquePendente = false; // houve um toque/clique que o próximo quadro deve tratar
 
+// Por quanto tempo (s) o último resultado do hit test continua valendo.
+// No iPhone (app HelloXR) o resultado chega com alguns quadros de atraso, então
+// muitos quadros vêm sem resultado; sem essa tolerância o toque se perderia.
+const VALIDADE_ACERTO = 0.5;
+let tempoSemAcerto = Infinity;
+
+// Diagnóstico: com "?debug" no fim do endereço, alguns números aparecem na tela
+// (útil no celular, onde não dá para abrir o console do navegador).
+const DEPURAR = new URLSearchParams(window.location.search).has('debug');
+const diagnostico = { quadros: 0, comResultado: 0, toques: 0, ultimaAtualizacao: 0 };
+
 // ------------------------------------------------------------------
 // Modo simulação: câmera orbital e "hit test" com o mouse no chão virtual
 // ------------------------------------------------------------------
@@ -112,7 +123,7 @@ function posicionarPalete(frame, espacoReferencia) {
   area = novaArea;
   reticulo.esconder();
   hud.mostrarReposicionar(true);
-  hud.mensagem('Palete posicionado! Use “Reposicionar palete” para mudar de lugar.', 'ok');
+  hud.avisar('Palete posicionado! Use “Reposicionar palete” para mudar de lugar.', 'ok');
 
   if (frame) {
     criarAncora(frame, espacoReferencia, grupo).then((ancora) => {
@@ -130,6 +141,7 @@ function removerPalete() {
   scene.remove(area.grupo);
   descartar(area.grupo);
   area = null;
+  tempoSemAcerto = Infinity; // o retículo só volta quando o hit test achar o chão de novo
   hud.mostrarReposicionar(false);
 }
 
@@ -162,10 +174,15 @@ function aoIniciarSessao() {
   controles.enabled = false;
   removerPalete();
   reticulo.esconder();
+  tempoSemAcerto = Infinity;
+  Object.assign(diagnostico, { quadros: 0, comResultado: 0, toques: 0 });
   hud.modoAR(true);
 
   // Toque na tela durante o AR: a WebXR dispara o evento 'select'
-  sessao.addEventListener('select', () => (toquePendente = true));
+  sessao.addEventListener('select', () => {
+    toquePendente = true;
+    diagnostico.toques++;
+  });
   sessao.addEventListener('end', aoEncerrarSessao);
 
   hitTest.iniciar(sessao).catch((erro) => {
@@ -221,6 +238,7 @@ renderer.setAnimationLoop((tempo, frame) => {
   else quadroSimulacao();
 
   reticulo.animar(tempo / 1000);
+  atualizarDiagnostico(tempo);
   renderer.render(scene, camera);
 });
 
@@ -236,14 +254,11 @@ function quadroAR(frame, dt) {
   }
 
   const acerto = hitTest.testar(frame, espacoReferencia, INCLINACAO_MAXIMA);
+  diagnostico.quadros++;
+  if (acerto) diagnostico.comResultado++;
 
-  if (!acerto) {
-    reticulo.esconder();
-    hud.mensagem('Aponte a câmera para o chão e mova o celular devagar…');
-  } else if (!acerto.horizontal) {
-    reticulo.esconder();
-    hud.mensagem('Essa superfície não é horizontal. Aponte para o chão ou uma mesa.', 'aviso');
-  } else {
+  if (acerto?.horizontal) {
+    tempoSemAcerto = 0;
     // O palete fica de frente para o celular
     const viewer = frame.getViewerPose(espacoReferencia);
     const angulo = viewer
@@ -251,11 +266,45 @@ function quadroAR(frame, dt) {
       : reticulo.objeto.rotation.y;
     reticulo.atualizar(acerto.ponto, angulo, dt);
     hud.mensagem('Toque na tela para posicionar o palete aqui.');
+  } else {
+    // Quadro sem resultado: o retículo só some depois de VALIDADE_ACERTO segundos
+    tempoSemAcerto += dt;
+    if (tempoSemAcerto > VALIDADE_ACERTO) {
+      reticulo.esconder();
+      if (acerto) {
+        hud.mensagem('Essa superfície não é horizontal. Aponte para o chão ou uma mesa.', 'aviso');
+      } else {
+        hud.mensagem('Aponte a câmera para o chão e mova o celular devagar…');
+      }
+    }
+  }
 
-    if (toquePendente) posicionarPalete(frame, espacoReferencia);
+  // O toque usa o retículo que está na tela, mesmo que este quadro não tenha trazido
+  // um resultado novo do hit test.
+  if (toquePendente) {
+    if (reticulo.objeto.visible) {
+      posicionarPalete(frame, espacoReferencia);
+    } else {
+      hud.avisar('Ainda não encontrei o chão. Aponte para o chão e mova o celular devagar.', 'aviso');
+    }
   }
 
   toquePendente = false;
+}
+
+/** Atualiza a linha de diagnóstico (modo ?debug) duas vezes por segundo. */
+function atualizarDiagnostico(tempo) {
+  if (!DEPURAR || tempo - diagnostico.ultimaAtualizacao < 500) return;
+  diagnostico.ultimaAtualizacao = tempo;
+  const { quadros, comResultado, toques } = diagnostico;
+  const taxa = quadros ? Math.round((100 * comResultado) / quadros) : 0;
+  const ancoras = typeof XRFrame !== 'undefined' && 'createAnchor' in XRFrame.prototype;
+  hud.depuracao(
+    `AR: ${sessao ? 'sim' : 'não'} | quadros: ${quadros} | com hit test: ${taxa}%\n` +
+      `toques: ${toques} | palete: ${area ? 'sim' : 'não'} | âncora: ${
+        area?.ancora ? 'sim' : ancoras ? 'suportada' : 'não suportada'
+      }`,
+  );
 }
 
 function quadroSimulacao() {

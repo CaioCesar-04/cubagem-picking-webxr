@@ -26,6 +26,9 @@ paletes (cubagem) e carregar a caçamba de um caminhão (picking guiado). Feita 
 3. Aponte a câmera para o chão e mova o celular devagar até aparecer o retículo com o contorno do palete.
 4. Toque na tela para posicionar o palete.
 
+Para diagnosticar problemas no celular, abra o endereço com `?debug` no final: a tela passa a
+mostrar quantos quadros trouxeram resultado do hit test e quantos toques foram recebidos.
+
 ## Como rodar no computador
 
 Requer [Node.js](https://nodejs.org) 20 ou mais recente.
