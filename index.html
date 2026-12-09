@@ -28,10 +28,30 @@
         <pre id="depuracao" class="depuracao" hidden></pre>
       </div>
 
+      <!-- Mira no centro da tela (AR): indica para onde o celular está apontando -->
+      <div id="mira" class="mira" hidden></div>
+
       <footer class="rodape painel">
-        <button id="btn-ar" class="botao primario" hidden>Iniciar AR</button>
-        <button id="btn-reposicionar" class="botao" hidden>Reposicionar palete</button>
-        <button id="btn-sair" class="botao" hidden>Sair do AR</button>
+        <section id="cartao-carga" class="cartao" hidden>
+          <div class="linha-cartao">
+            <span class="rotulo-cartao">Próxima caixa</span>
+            <span id="amostra-caixa" class="amostra"></span>
+            <strong id="texto-caixa"></strong>
+          </div>
+          <div id="texto-carga" class="linha-cartao fraca"></div>
+        </section>
+
+        <div id="ferramentas" class="botoes" hidden>
+          <button id="btn-girar" class="botao">Girar</button>
+          <button id="btn-trocar" class="botao">Trocar</button>
+          <button id="btn-desfazer" class="botao">Desfazer</button>
+        </div>
+
+        <div class="botoes">
+          <button id="btn-ar" class="botao primario" hidden>Iniciar AR</button>
+          <button id="btn-reposicionar" class="botao" hidden>Mover palete</button>
+          <button id="btn-sair" class="botao" hidden>Sair do AR</button>
+        </div>
       </footer>
     </div>
 

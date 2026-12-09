@@ -156,11 +156,96 @@ body.em-ar .mensagem {
   margin-top: 0;
 }
 
+/* No AR o painel fica mais compacto, para sobrar mais tela para a câmera */
+body.em-ar .botao {
+  min-height: 44px;
+  padding: 0 16px;
+  font-size: 14px;
+}
+
 .rodape {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+}
+
+.botoes {
   display: flex;
   flex-wrap: wrap;
   justify-content: center;
-  gap: 10px;
+  gap: 8px;
+}
+
+/* ---------- Cartão da carga (próxima caixa e números) ---------- */
+
+.cartao {
+  max-width: 100%;
+  padding: 8px 14px;
+  border: 1px solid var(--borda);
+  border-radius: 14px;
+  background: var(--vidro);
+  backdrop-filter: blur(8px);
+  font-size: 14px;
+  line-height: 1.45;
+  text-align: center;
+}
+
+.linha-cartao.fraca {
+  color: var(--texto-fraco);
+  font-size: 13px;
+}
+
+.rotulo-cartao {
+  margin-right: 6px;
+  color: var(--texto-fraco);
+}
+
+.amostra {
+  display: inline-block;
+  width: 13px;
+  height: 13px;
+  margin-right: 5px;
+  border: 1px solid rgba(255, 255, 255, 0.7);
+  border-radius: 3px;
+  vertical-align: -2px;
+}
+
+.amostra.pequena {
+  width: 10px;
+  height: 10px;
+  margin-right: 3px;
+  vertical-align: -1px;
+}
+
+/* ---------- Mira (centro da tela, só no AR) ---------- */
+
+.mira {
+  position: fixed;
+  top: 50%;
+  left: 50%;
+  width: 34px;
+  height: 34px;
+  margin: -17px 0 0 -17px;
+  border: 2px solid #fff;
+  border-radius: 50%;
+  box-shadow:
+    0 0 0 1px rgba(0, 0, 0, 0.45),
+    inset 0 0 0 1px rgba(0, 0, 0, 0.45);
+  pointer-events: none;
+}
+
+.mira::after {
+  content: '';
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 6px;
+  height: 6px;
+  margin: -3px 0 0 -3px;
+  border-radius: 50%;
+  background: #fff;
+  box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.45);
 }
 
 .botao {

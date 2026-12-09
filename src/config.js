@@ -6,6 +6,7 @@
 export const PALETE = {
   largura: 1.2, // eixo X
   profundidade: 1.0, // eixo Z
+  alturaMaximaCarga: 1.0, // altura máxima da pilha de caixas sobre o palete
 };
 
 /**
@@ -13,3 +14,47 @@ export const PALETE = {
  * Paredes e superfícies muito inclinadas são ignoradas pelo hit test.
  */
 export const INCLINACAO_MAXIMA = 15;
+
+/**
+ * Caixas: cada medida (largura, altura e profundidade) é sorteada entre
+ * `medidaMinima` e `medidaMaxima`, em passos de `passo` (15, 20, 25 … 50 cm).
+ */
+export const CAIXA = {
+  medidaMinima: 0.15,
+  medidaMaxima: 0.5,
+  passo: 0.05,
+};
+
+/**
+ * Limites de volume (m³) que definem a cor da caixa (enunciado):
+ *   Vermelha: V > X      Verde: Y < V < X      Azul: V < Y
+ * O enunciado não fixa X e Y. Com 20 L e 45 L as três cores saem com frequência
+ * parecida (≈ 29% azuis, 47% verdes, 24% vermelhas). Empates (V = X ou V = Y)
+ * contam como verde.
+ */
+export const LIMITES_VOLUME = {
+  X: 0.045, // 45 litros
+  Y: 0.02, // 20 litros
+};
+
+/**
+ * Cores das caixas. O `nivel` resume a regra de empilhamento do enunciado:
+ * uma caixa só pode ficar em cima de outra com nível MAIOR ou IGUAL ao dela.
+ *   vermelha (3): só em cima de vermelha
+ *   verde    (2): em cima de verde ou vermelha
+ *   azul     (1): em cima de qualquer cor
+ */
+export const CORES = {
+  vermelha: { nome: 'vermelha', nivel: 3, hex: 0xe53935 },
+  verde: { nome: 'verde', nivel: 2, hex: 0x43a047 },
+  azul: { nome: 'azul', nivel: 1, hex: 0x1e88e5 },
+};
+
+/** Fração mínima da base da caixa que precisa estar apoiada (0,6 = 60%). */
+export const APOIO_MINIMO = 0.6;
+
+/** As caixas se encaixam numa grade de 5 cm, para ficarem alinhadas entre si. */
+export const GRADE = 0.05;
+
+/** Cor usada para destacar o que impede o empilhamento. */
+export const COR_DESTAQUE = 0xffd000;
