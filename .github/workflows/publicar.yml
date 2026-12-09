@@ -26,8 +26,10 @@ jobs:
           node-version: 24
           cache: npm
 
+      # "npm install" em vez de "npm ci": o package-lock gerado no Windows (npm 11.6)
+      # não lista dois pacotes opcionais que o npm mais novo do GitHub exige no "ci".
       - name: Instalar dependências
-        run: npm ci
+        run: npm install --no-audit --no-fund
 
       - name: Testes
         run: npm test
