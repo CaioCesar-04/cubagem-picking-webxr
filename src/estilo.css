@@ -140,6 +140,10 @@ canvas {
  * o próprio botão "Exit AR".
  */
 body.em-ar #hud {
+  /* O painel ocupa só a faixa de baixo: assim um toque no meio da tela não cai
+     em nenhum elemento dele (o HelloXR descarta toques sobre o painel).
+     No Chrome do Android o DOM overlay continua em tela cheia, imposto pelo navegador. */
+  top: auto;
   justify-content: flex-end;
   gap: 10px;
 }

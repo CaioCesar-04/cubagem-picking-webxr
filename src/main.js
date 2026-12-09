@@ -50,7 +50,44 @@ let tempoSemAcerto = Infinity;
 // Diagnóstico: com "?debug" no fim do endereço, alguns números aparecem na tela
 // (útil no celular, onde não dá para abrir o console do navegador).
 const DEPURAR = new URLSearchParams(window.location.search).has('debug');
-const diagnostico = { quadros: 0, comResultado: 0, toques: 0, ultimaAtualizacao: 0 };
+const diagnostico = {
+  quadros: 0,
+  comResultado: 0,
+  toquesSelect: 0, // toques que chegaram pelo evento 'select' da WebXR
+  toquesTela: 0, // toques que chegaram pelo evento 'touchend' do navegador
+  ultimaAtualizacao: 0,
+};
+
+// ------------------------------------------------------------------
+// Toque na tela durante o AR
+// ------------------------------------------------------------------
+// O caminho padrão é o evento 'select' da WebXR. Como reserva, também ouvimos o
+// 'touchend' do navegador: no iPhone (HelloXR) o 'select' pode não chegar.
+// Um mesmo toque pode chegar pelos dois caminhos, então toques muito próximos
+// (menos de INTERVALO_MINIMO_TOQUE ms) contam como um só.
+const INTERVALO_MINIMO_TOQUE = 350;
+let ultimoToque = -Infinity;
+
+function registrarToque() {
+  const agora = performance.now();
+  if (agora - ultimoToque < INTERVALO_MINIMO_TOQUE) return;
+  ultimoToque = agora;
+  toquePendente = true;
+}
+
+function aoSelecionarXR() {
+  diagnostico.toquesSelect++;
+  registrarToque();
+}
+
+function aoSoltarDedo(evento) {
+  if (!sessao) return;
+  // Toques nos botões do painel não posicionam nada
+  if (evento.target instanceof Element && evento.target.closest('button')) return;
+  diagnostico.toquesTela++;
+  registrarToque();
+}
+document.addEventListener('touchend', aoSoltarDedo);
 
 // ------------------------------------------------------------------
 // Modo simulação: câmera orbital e "hit test" com o mouse no chão virtual
@@ -175,14 +212,11 @@ function aoIniciarSessao() {
   removerPalete();
   reticulo.esconder();
   tempoSemAcerto = Infinity;
-  Object.assign(diagnostico, { quadros: 0, comResultado: 0, toques: 0 });
+  Object.assign(diagnostico, { quadros: 0, comResultado: 0, toquesSelect: 0, toquesTela: 0 });
   hud.modoAR(true);
 
   // Toque na tela durante o AR: a WebXR dispara o evento 'select'
-  sessao.addEventListener('select', () => {
-    toquePendente = true;
-    diagnostico.toques++;
-  });
+  sessao.addEventListener('select', aoSelecionarXR);
   sessao.addEventListener('end', aoEncerrarSessao);
 
   hitTest.iniciar(sessao).catch((erro) => {
@@ -296,14 +330,13 @@ function quadroAR(frame, dt) {
 function atualizarDiagnostico(tempo) {
   if (!DEPURAR || tempo - diagnostico.ultimaAtualizacao < 500) return;
   diagnostico.ultimaAtualizacao = tempo;
-  const { quadros, comResultado, toques } = diagnostico;
+  const { quadros, comResultado, toquesSelect, toquesTela } = diagnostico;
   const taxa = quadros ? Math.round((100 * comResultado) / quadros) : 0;
   const ancoras = typeof XRFrame !== 'undefined' && 'createAnchor' in XRFrame.prototype;
   hud.depuracao(
     `AR: ${sessao ? 'sim' : 'não'} | quadros: ${quadros} | com hit test: ${taxa}%\n` +
-      `toques: ${toques} | palete: ${area ? 'sim' : 'não'} | âncora: ${
-        area?.ancora ? 'sim' : ancoras ? 'suportada' : 'não suportada'
-      }`,
+      `toques: select ${toquesSelect}, tela ${toquesTela} | palete: ${area ? 'sim' : 'não'}\n` +
+      `âncora: ${area?.ancora ? 'sim' : ancoras ? 'suportada' : 'não suportada'}`,
   );
 }
 
