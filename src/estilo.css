@@ -1,0 +1,160 @@
+:root {
+  --fundo: #1b1f24;
+  --vidro: rgba(18, 22, 28, 0.74);
+  --borda: rgba(255, 255, 255, 0.16);
+  --texto: #f3f5f7;
+  --texto-fraco: #aab2bc;
+  --destaque: #ffb020; /* amarelo "logística" */
+  --ok: #3ddc84;
+  --aviso: #ffcc4d;
+  --erro: #ff5c5c;
+
+  font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  color: var(--texto);
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  margin: 0;
+  height: 100%;
+  overflow: hidden;
+  background: var(--fundo);
+  touch-action: none;
+  -webkit-tap-highlight-color: transparent;
+  user-select: none;
+}
+
+/* Na Realidade Aumentada o fundo precisa ser transparente para a câmera aparecer. */
+body.em-ar {
+  background: transparent;
+}
+
+canvas {
+  display: block;
+  position: fixed;
+  inset: 0;
+}
+
+[hidden] {
+  display: none !important;
+}
+
+/* ---------- Painel (HUD) ---------- */
+
+#hud {
+  position: fixed;
+  inset: 0;
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  padding: max(12px, env(safe-area-inset-top)) max(12px, env(safe-area-inset-right))
+    max(16px, env(safe-area-inset-bottom)) max(12px, env(safe-area-inset-left));
+  background: transparent;
+  /* O painel não bloqueia o mouse/toque; só os botões recebem cliques. */
+  pointer-events: none;
+}
+
+.barra {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.marca {
+  font-size: 19px;
+  font-weight: 800;
+  letter-spacing: 0.02em;
+  text-shadow: 0 1px 4px rgba(0, 0, 0, 0.6);
+}
+
+.marca b {
+  color: var(--destaque);
+}
+
+.selo {
+  padding: 4px 11px;
+  border: 1px solid var(--borda);
+  border-radius: 999px;
+  background: var(--vidro);
+  color: var(--texto-fraco);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.selo.ar {
+  color: var(--ok);
+  border-color: rgba(61, 220, 132, 0.5);
+}
+
+.mensagem {
+  width: fit-content;
+  max-width: min(34rem, 100%);
+  margin: 12px auto 0;
+  padding: 10px 16px;
+  border: 1px solid var(--borda);
+  border-radius: 14px;
+  background: var(--vidro);
+  backdrop-filter: blur(8px);
+  font-size: 15px;
+  line-height: 1.35;
+  text-align: center;
+}
+
+.mensagem:empty {
+  display: none;
+}
+
+.mensagem.ok {
+  border-color: var(--ok);
+}
+
+.mensagem.aviso {
+  border-color: var(--aviso);
+}
+
+.mensagem.erro {
+  border-color: var(--erro);
+  color: #ffd6d6;
+}
+
+.rodape {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 10px;
+}
+
+.botao {
+  pointer-events: auto;
+  min-height: 48px;
+  padding: 0 20px;
+  border: 1px solid var(--borda);
+  border-radius: 14px;
+  background: var(--vidro);
+  backdrop-filter: blur(8px);
+  color: var(--texto);
+  font: inherit;
+  font-size: 15px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.botao:active {
+  transform: scale(0.97);
+}
+
+.botao:disabled {
+  opacity: 0.5;
+}
+
+.botao.primario {
+  border-color: transparent;
+  background: var(--destaque);
+  color: #1d1400;
+}
